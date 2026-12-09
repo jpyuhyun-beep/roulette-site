@@ -28,7 +28,7 @@
   }
   button:disabled { background: #4e5058; cursor: default; }
   #result { font-size: 24px; font-weight: 800; min-height: 32px; text-align: center; }
-  #msg { color: #b5bac1; font-size: 14px; text-align: center; }
+  #msg { color: #f0b232; font-size: 14px; text-align: center; min-height: 20px; }
 </style>
 </head>
 <body>
@@ -82,7 +82,7 @@ function draw() {
   ctx.fillStyle = "#1e1f22"; ctx.fill();
 }
 
-// 서버가 정한 결과 칸에 멈추도록 회전시킵니다
+// 서버가 정한 칸에 멈추도록 회전시킵니다
 function spinTo(index) {
   return new Promise(resolve => {
     const seg = (Math.PI * 2) / items.length;
@@ -97,7 +97,7 @@ function spinTo(index) {
       const t = Math.min((now - t0) / duration, 1);
       rotation = from + (to - from) * ease(t);
       draw();
-      t < 1 ? requestAnimationFrame(frame) : resolve();
+      if (t < 1) requestAnimationFrame(frame); else resolve();
     }
     requestAnimationFrame(frame);
   });
@@ -108,14 +108,14 @@ async function load() {
   try {
     const res = await fetch(API);
     const data = await res.json();
-    if (!res.ok) { msgEl.textContent = data.error; btn.textContent = "사용 불가"; return; }
+    if (!res.ok) { msgEl.textContent = data.error || "오류"; btn.textContent = "사용 불가"; return; }
     items = data.items;
     userEl.textContent = `${data.user_name}님의 룰렛`;
     draw();
     btn.disabled = false;
     btn.textContent = "돌리기!";
-  } catch {
-    msgEl.textContent = "정보를 불러오지 못했어요.";
+  } catch (e) {
+    msgEl.textContent = "정보를 불러오지 못했어요: " + e.message;
     btn.textContent = "사용 불가";
   }
 }
@@ -124,23 +124,30 @@ btn.addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "돌아가는 중...";
   msgEl.textContent = "";
+  resultEl.textContent = "";
+
+  let data;
   try {
     const res = await fetch(API, { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) {
-      msgEl.textContent = data.error;
-      btn.textContent = "이미 돌린 룰렛";
-      return;
+    const text = await res.text();
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`서버 응답을 읽을 수 없어요 (${res.status})`);
     }
-    await spinTo(data.index);
-    resultEl.textContent = `🎉 ${data.item} 🎉`;
-    btn.textContent = "완료";
-    msgEl.textContent = "디스코드에 결과가 올라갔어요. 이 창을 닫아도 됩니다.";
-  } catch {
-    msgEl.textContent = "오류가 발생했어요. 다시 시도해 주세요.";
-    btn.disabled = false;
-    btn.textContent = "돌리기!";
+    if (!res.ok || typeof data.index !== "number") {
+      throw new Error(data.error || `오류가 발생했어요 (${res.status})`);
+    }
+  } catch (e) {
+    msgEl.textContent = e.message;
+    btn.textContent = "사용 불가";
+    return;
   }
+
+  await spinTo(data.index);
+  resultEl.textContent = `🎉 ${data.item} 🎉`;
+  btn.textContent = "완료";
+  msgEl.textContent = "디스코드에 결과가 올라갔어요. 이 창을 닫아도 됩니다.";
 });
 
 load();
