@@ -72,7 +72,7 @@ exports.handler = async (event) => {
   }
 
   const msg = await discord("GET", path);
-  if (!msg.ok) return json(400, { error: "디스코드 메시지를 찾을 수 없어요." });
+  if (!msg.ok) return json(400, { error: `디스코드 메시지를 찾을 수 없어요 (${msg.status})` });
   if (!msg.data.components || msg.data.components.length === 0) {
     return json(400, { error: "이미 돌린 룰렛이에요." });
   }
