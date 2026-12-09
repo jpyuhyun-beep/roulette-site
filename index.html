@@ -43,8 +43,10 @@
   <div id="msg"></div>
 
 <script>
+// 배포한 앱스 스크립트 웹 앱 주소 (끝이 /exec 인 주소)
+const API = "https://script.google.com/macros/s/AKfycbxD0JbtLqxkXWERi9o7du95rqD7hYJMBqz_PMkZD39EqSEXpEQK--8VpRIv6ClevQumKw/exec";
+
 const token = new URLSearchParams(location.search).get("t");
-const API = `/.netlify/functions/spin?t=${encodeURIComponent(token || "")}`;
 const canvas = document.getElementById("wheel");
 const ctx = canvas.getContext("2d");
 const btn = document.getElementById("spinBtn");
@@ -103,19 +105,25 @@ function spinTo(index) {
   });
 }
 
+// 서버 호출: 오류가 있으면 메시지를 던집니다
+async function call(extra) {
+  const res = await fetch(`${API}?t=${encodeURIComponent(token || "")}${extra}`);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
 async function load() {
   if (!token) { msgEl.textContent = "잘못된 링크예요."; btn.textContent = "사용 불가"; return; }
   try {
-    const res = await fetch(API);
-    const data = await res.json();
-    if (!res.ok) { msgEl.textContent = data.error || "오류"; btn.textContent = "사용 불가"; return; }
+    const data = await call("");
     items = data.items;
     userEl.textContent = `${data.user_name}님의 룰렛`;
     draw();
     btn.disabled = false;
     btn.textContent = "돌리기!";
   } catch (e) {
-    msgEl.textContent = "정보를 불러오지 못했어요: " + e.message;
+    msgEl.textContent = e.message || "정보를 불러오지 못했어요.";
     btn.textContent = "사용 불가";
   }
 }
@@ -128,18 +136,10 @@ btn.addEventListener("click", async () => {
 
   let data;
   try {
-    const res = await fetch(API, { method: "POST" });
-    const text = await res.text();
-    try {
-      data = JSON.parse(text);
-    } catch {
-      throw new Error(`서버 응답을 읽을 수 없어요 (${res.status})`);
-    }
-    if (!res.ok || typeof data.index !== "number") {
-      throw new Error(data.error || `오류가 발생했어요 (${res.status})`);
-    }
+    data = await call("&spin=1");
+    if (typeof data.index !== "number") throw new Error("결과를 받지 못했어요.");
   } catch (e) {
-    msgEl.textContent = e.message;
+    msgEl.textContent = e.message || "오류가 발생했어요.";
     btn.textContent = "사용 불가";
     return;
   }
